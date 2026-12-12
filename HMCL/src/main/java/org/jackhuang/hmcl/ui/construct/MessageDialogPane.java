@@ -88,7 +88,17 @@ public final class MessageDialogPane extends HBox {
         {
             StackPane titlePane = new StackPane();
             titlePane.getStyleClass().addAll("jfx-layout-heading", "title");
-            titlePane.getChildren().setAll(new Label(title != null ? title : type.getDisplayName()));
+            Label heading = new Label(title != null ? title : type.getDisplayName());
+            if (type == MessageType.SUCCESS && text.equals(i18n("install.success"))) {
+                getStyleClass().add("hpcl-success-dialog");
+                var badge = new StackPane(type.getIcon().createIcon(22));
+                badge.getStyleClass().add("hpcl-success-badge");
+                HBox header = new HBox(12, badge, heading);
+                header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                titlePane.getChildren().setAll(header);
+            } else {
+                titlePane.getChildren().setAll(heading);
+            }
 
             StackPane content = new StackPane();
             content.getStyleClass().add("jfx-layout-body");

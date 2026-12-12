@@ -135,6 +135,7 @@ public class DownloadPage extends DecoratorAnimatedPage implements DecoratorPage
                 .addNavigationDrawerItem("查看进度", SVG.DOWNLOAD,
                         () -> Controllers.navigate(Controllers.getDownloadTaskPage()));
         FXUtils.setLimitWidth(sideBar, 200);
+        getLeft().getStyleClass().add("hpcl-download-sidebar");
         setLeft(sideBar);
 
         setCenter(transitionPane);

@@ -924,9 +924,9 @@ public final class PCLTheme {
         @Override
         protected void interpolate(double fraction) {
             double local = Math.max(0, fraction * total - delay);
-            node.setOpacity(OUT_WEAK.interpolate(0, 1, clamp01(local / 100)));
-            double fluent = OUT_MIDDLE.interpolate(0, 1, clamp01(local / 250));
-            double back = BACK_MIDDLE.interpolate(0, 1, clamp01(local / 350));
+            node.setOpacity(OUT_WEAK.interpolate(0.0, 1.0, clamp01(local / 100)));
+            double fluent = OUT_MIDDLE.interpolate(0.0, 1.0, clamp01(local / 250));
+            double back = BACK_MIDDLE.interpolate(0.0, 1.0, clamp01(local / 350));
             node.setTranslateY(-16 + 5 * fluent + 11 * back);
         }
 
@@ -1263,9 +1263,9 @@ public final class PCLTheme {
                     double p300 = Math.min(1, Math.max(0, local / 300));
                     double p100 = Math.min(1, Math.max(0, local / 100));
                     node.setTranslateX(-25
-                            + 5 * OUT_MIDDLE.interpolate(0, 1, p200)
-                            + 20 * BACK_WEAK.interpolate(0, 1, p300));
-                    node.setOpacity(opacityTarget * OUT_WEAK.interpolate(0, 1, p100));
+                            + 5 * OUT_MIDDLE.interpolate(0.0, 1.0, p200)
+                            + 20 * BACK_WEAK.interpolate(0.0, 1.0, p300));
+                    node.setOpacity(opacityTarget * OUT_WEAK.interpolate(0.0, 1.0, p100));
                 }
             };
             slide.play();

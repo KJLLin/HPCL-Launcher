@@ -257,12 +257,12 @@ public final class PCLLoading extends VBox {
             } else if (t < STRIKE_AT) {
                 double p = (t - WINDUP_DELAY) / WINDUP_TIME;
                 angle = REST_ANGLE + (-20 - REST_ANGLE)
-                        * PCLTheme.IN_BACK_WEAK.interpolate(0, 1, p);
+                        * PCLTheme.IN_BACK_WEAK.interpolate(0.0, 1.0, p);
             } else {
                 double p = Math.min(1, (t - STRIKE_AT) / CHOP_TIME);
                 angle = -20
-                        + 50 * PCLTheme.OUT_MIDDLE.interpolate(0, 1, p)
-                        + 25 * PCLTheme.ELASTIC_WEAK.interpolate(0, 1, p);
+                        + 50 * PCLTheme.OUT_MIDDLE.interpolate(0.0, 1.0, p)
+                        + 25 * PCLTheme.ELASTIC_WEAK.interpolate(0.0, 1.0, p);
             }
             pickaxeRotate.setAngle(angle);
             updateSparks(t);
@@ -280,7 +280,7 @@ public final class PCLLoading extends VBox {
         double opacity = st <= 50 ? 1 : 1 - clamp01((st - 50) / 100);
         sparkLeft.setOpacity(opacity);
         sparkRight.setOpacity(opacity);
-        double move = PCLTheme.OUT_MIDDLE.interpolate(0, 1, clamp01(st / 180));
+        double move = PCLTheme.OUT_MIDDLE.interpolate(0.0, 1.0, clamp01(st / 180));
         sparkLeft.setTranslateX(-5 * move);
         sparkRight.setTranslateX(5 * move);
         sparkLeft.setTranslateY(-6 * move);

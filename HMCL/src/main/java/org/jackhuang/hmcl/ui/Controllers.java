@@ -433,29 +433,28 @@ public final class Controllers {
             double initContentX = state().getX() * SCREEN.getBounds().getWidth();
             double initContentY = state().getY() * SCREEN.getBounds().getHeight();
 
-            boolean invalid = true;
-            double border = 20D;
+            Rectangle2D bounds = SCREEN.getVisualBounds();
+            double largestOverlap = 0;
             for (Screen screen : Screen.getScreens()) {
-                Rectangle2D bound = screen.getBounds();
-
-                if (bound.getMinX() + border <= initContentX + initContentWidth
-                        && initContentX <= bound.getMaxX() - border
-                        && bound.getMinY() + border <= initContentY
-                        && initContentY <= bound.getMaxY() - border) {
-                    invalid = false;
-                    break;
+                Rectangle2D candidate = screen.getVisualBounds();
+                double width = Math.min(initContentX + initContentWidth, candidate.getMaxX())
+                        - Math.max(initContentX, candidate.getMinX());
+                double height = Math.min(initContentY + initContentHeight, candidate.getMaxY())
+                        - Math.max(initContentY, candidate.getMinY());
+                double overlap = Math.max(0, width) * Math.max(0, height);
+                if (overlap > largestOverlap) {
+                    largestOverlap = overlap;
+                    bounds = candidate;
                 }
             }
 
-            if (invalid) {
-                initContentX = (0.5D - initContentWidth / SCREEN.getBounds().getWidth() / 2)
-                        * SCREEN.getBounds().getWidth();
-                initContentY = (0.5D - initContentHeight / SCREEN.getBounds().getHeight() / 2)
-                        * SCREEN.getBounds().getHeight();
-            }
-
-            double initX = toStageX(initContentX);
-            double initY = toStageY(initContentY);
+            initWidth = Math.min(initWidth, bounds.getWidth());
+            initHeight = Math.min(initHeight, bounds.getHeight());
+            boolean center = largestOverlap == 0 || (savedWidth <= 0 && savedHeight <= 0);
+            double initX = center ? bounds.getMinX() + (bounds.getWidth() - initWidth) / 2
+                    : Math.max(bounds.getMinX(), Math.min(toStageX(initContentX), bounds.getMaxX() - initWidth));
+            double initY = center ? bounds.getMinY() + (bounds.getHeight() - initHeight) / 2
+                    : Math.max(bounds.getMinY(), Math.min(toStageY(initContentY), bounds.getMaxY() - initHeight));
             stage.setX(initX);
             stage.setY(initY);
             stageX.set(initX);

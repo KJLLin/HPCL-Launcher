@@ -32,6 +32,15 @@ public class TransitionPane extends StackPane {
 
     private Node currentNode;
 
+    /// Invalidates starts deferred by an earlier navigation.
+    private long navigation;
+
+    /// The running transition, if the deferred start has executed.
+    private @Nullable Animation activeAnimation;
+
+    /// Restores temporary cache settings when a transition ends or is interrupted.
+    private @Nullable Runnable restoreCache;
+
     public TransitionPane() {
         FXUtils.setOverflowHidden(this);
     }
@@ -50,6 +59,16 @@ public class TransitionPane extends StackPane {
 
     public void setContent(Node newView, AnimationProducer transition,
                            Duration duration, Interpolator interpolator) {
+        long request = ++navigation;
+        if (activeAnimation != null) {
+            activeAnimation.stop();
+            activeAnimation = null;
+        }
+        if (restoreCache != null) {
+            restoreCache.run();
+            restoreCache = null;
+        }
+        setMouseTransparent(false);
         Node previousNode = currentNode != newView && getWidth() > 0 && getHeight() > 0 ? currentNode : null;
         currentNode = newView;
 
@@ -69,12 +88,19 @@ public class TransitionPane extends StackPane {
                 : null;
 
         if (cacheHint != null) {
+            boolean cached = newView.isCache();
+            CacheHint originalHint = newView.getCacheHint();
+            restoreCache = () -> {
+                newView.setCache(cached);
+                newView.setCacheHint(originalHint);
+            };
             newView.setCache(true);
             newView.setCacheHint(cacheHint);
         }
 
         // runLater or "init" will not work
         Platform.runLater(() -> {
+            if (request != navigation) return;
             Animation newAnimation = transition.animate(
                     this,
                     previousNode,
@@ -86,11 +112,14 @@ public class TransitionPane extends StackPane {
                     getChildren().remove(previousNode);
                 }
 
-                if (cacheHint != null) {
-                    newView.setCache(false);
+                activeAnimation = null;
+                if (restoreCache != null) {
+                    restoreCache.run();
+                    restoreCache = null;
                 }
             });
-            FXUtils.playAnimation(this, "transition_pane", newAnimation);
+            activeAnimation = newAnimation;
+            newAnimation.play();
         });
 
     }

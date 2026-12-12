@@ -48,6 +48,7 @@ import org.jackhuang.hmcl.task.TaskListener;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 
 /// PCL2 `ModLoader.vb` keeps every download in `LoaderTaskbar`, a shared list
@@ -150,6 +151,32 @@ public final class PCLDownloadCenter {
         private int internalFinished;
         private SubTask aggregateRow;
 
+        /// Counts completed files by their role in the installation.
+        private final Map<String, FileGroup> fileGroups = new java.util.LinkedHashMap<>();
+
+        /// Progress for one category of downloaded files.
+        private static final class FileGroup {
+            final SubTask row = new SubTask();
+            int total;
+            int completed;
+            Status error;
+
+            void refresh(String name) {
+                row.setAggregated(name + " (" + completed + "/" + total + ")", (double) completed / total,
+                        error != null ? error : completed == total ? Status.FINISHED : Status.RUNNING);
+            }
+        }
+
+        private static final java.util.regex.Pattern ASSET_HASH = java.util.regex.Pattern.compile("(?i)[a-f0-9]{40}");
+
+        private static String fileGroup(String name) {
+            if (name == null) return "";
+            if (ASSET_HASH.matcher(name).matches()) return "下载游戏资源";
+            if (name.endsWith(".jar")) return "下载游戏组件";
+            if (name.endsWith(".json")) return "获取版本与资源清单";
+            return "";
+        }
+
         DownloadTask(String title, Runnable cancelAction) {
             this.title.set(title);
             this.cancelAction = cancelAction;
@@ -179,7 +206,7 @@ public final class PCLDownloadCenter {
         }
 
         public int getInternalRemain() {
-            return Math.max(0, internalTotal - internalFinished);
+            return Math.max(0, internalTotal - internalFinished) + fileGroups.values().stream().mapToInt(g -> g.total - g.completed).sum();
         }
 
         public void setTitle(String value) { title.set(value == null ? "" : value); }
@@ -219,6 +246,15 @@ public final class PCLDownloadCenter {
         void addNode(Task<?> task) {
             if (nodes.containsKey(task)) return;
             String display = PCLDownloadCenter.displayName(task);
+            String category = fileGroup(display);
+            if (!category.isEmpty()) {
+                FileGroup group = fileGroups.computeIfAbsent(category, key -> new FileGroup());
+                if (group.total++ == 0) subtasks.add(0, group.row);
+                nodes.put(task, group.row);
+                group.refresh(category);
+                recompute();
+                return;
+            }
             if (display == null) {
                 // Internal MINOR/glue task: count it, refresh the aggregate row.
                 internalTotal++;
@@ -234,8 +270,9 @@ public final class PCLDownloadCenter {
             // PCL2 keeps every row visible; cap HPCL's card so a 300-file game
             // install does not grow an unbounded VBox.
             while (subtasks.size() > MAX_VISIBLE_ROWS) {
-                SubTask removed = subtasks.remove(0);
-                if (removed == aggregateRow) aggregateRow = null;
+                SubTask oldest = subtasks.stream().filter(row -> row.getSource() != null).findFirst().orElse(null);
+                if (oldest == null) break;
+                subtasks.remove(oldest);
             }
             recompute();
         }
@@ -260,6 +297,16 @@ public final class PCLDownloadCenter {
 
         void finishNode(Task<?> task, Status value) {
             SubTask node = nodes.get(task);
+            for (var entry : fileGroups.entrySet()) {
+                FileGroup group = entry.getValue();
+                if (node == group.row) {
+                    group.completed++;
+                    if (value == Status.FAILED || (value == Status.CANCELLED && group.error == null)) group.error = value;
+                    group.refresh(entry.getKey());
+                    recompute();
+                    return;
+                }
+            }
             if (node == aggregateRow && aggregateRow != null) {
                 if (value == Status.FINISHED || value == Status.FAILED || value == Status.CANCELLED)
                     internalFinished++;
@@ -388,8 +435,9 @@ public final class PCLDownloadCenter {
                 @Override
                 public void onFailed(Task<?> t, Throwable throwable) {
                     Platform.runLater(() -> {
-                        task.finishNode(t, Status.FAILED);
-                        if (throwable != null) task.setError(throwable.getLocalizedMessage());
+                        boolean cancelled = throwable instanceof CancellationException || throwable instanceof InterruptedException;
+                        task.finishNode(t, cancelled ? Status.CANCELLED : Status.FAILED);
+                        if (!cancelled && throwable != null && task.getError().isEmpty()) task.setError(throwable.getLocalizedMessage());
                     });
                 }
 
@@ -397,13 +445,20 @@ public final class PCLDownloadCenter {
                 public void onStop(boolean success, TaskExecutor exec) {
                     Platform.runLater(() -> {
                         Status s = success ? Status.FINISHED
-                                : (exec.isCancelled() ? Status.CANCELLED : Status.FAILED);
+                                : ((exec.isCancelled() || (task.getError().isEmpty() && exec.getException() instanceof CancellationException)) ? Status.CANCELLED : Status.FAILED);
                         task.setStatus(s);
-                        if (!success && task.getError().isEmpty() && exec.getException() != null)
+                        if (s == Status.CANCELLED) task.setError("");
+                        if (s == Status.FAILED && task.getError().isEmpty() && exec.getException() != null)
                             task.setError(exec.getException().getLocalizedMessage());
                         // 100 % is only legitimate once the executor truly stopped.
                         if (success) task.markCompleted();
-                        else task.recompute();
+                        else {
+                            for (SubTask row : task.getSubtasks()) {
+                                if (row.getStatus() == Status.RUNNING || row.getStatus() == Status.WAITING)
+                                    row.mark(Status.CANCELLED);
+                            }
+                            task.recompute();
+                        }
                         refresh();
                         if (s != Status.FAILED) scheduleRemoval(task);
                     });
@@ -447,10 +502,11 @@ public final class PCLDownloadCenter {
         int running = 0;
         boolean activeNow = false;
         for (DownloadTask t : tasks) {
-            if (t.isActive()) activeNow = true;
+            if (!t.isActive()) continue;
+            activeNow = true;
             remaining += t.getInternalRemain();
             for (SubTask s : t.getSubtasks()) {
-                if (s.getStatus() == Status.RUNNING || s.getStatus() == Status.WAITING) remaining++;
+                if (s.getSource() != null && (s.getStatus() == Status.RUNNING || s.getStatus() == Status.WAITING)) remaining++;
                 if (s.getStatus() == Status.RUNNING) running++;
             }
         }
