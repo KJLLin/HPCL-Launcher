@@ -105,13 +105,13 @@
 - exe 壳模板为 `config/launcher/HMCLauncher.exe`（已随仓库提供，以 `git add -f` 有意纳入，`*.exe` 的忽略规则对其不适用）；该文件缺失时 `makeExecutables` 无法生成 exe
 - 入口类：`org.jackhuang.hmcl.Main`
 - 版本号来自 `hmcl.version`；`VERSION_TYPE` 环境变量可设 `stable / nightly / dev`（未设置时默认标记为 `dev`，即「开发中，尚无正式版」；不会伪装成 `stable`）
-- 本分支支持在登录窗口填写微软应用客户端 ID，也可在构建时通过 `MICROSOFT_AUTH_ID` 提供。CurseForge 下载源使用单独的 `CURSEFORGE_API_KEY`。
+- 支持在登录窗口填写微软应用客户端 ID，也可在构建时通过 `MICROSOFT_AUTH_ID` 提供。CurseForge 下载源使用单独的 `CURSEFORGE_API_KEY`。
 
 <a id="credentials"></a>
 
 ## 服务凭据（自行注册，不随发行版内置）
 
-首次使用本分支的微软登录时，打开 **更多 → 帮助 → 微软正版登录**。若构建未配置客户端 ID，输入获准访问 Minecraft Java 服务的应用程序（客户端）ID，再前往微软授权。启动器会保存这个公开 ID，供后续登录使用。使用同一应用的玩家可共用客户端 ID，各自登录自己的微软账号。
+点击账户页的**正版登录**时，若构建未配置客户端 ID，登录窗口会直接显示输入框：填入获准访问 Minecraft Java 服务的应用程序（客户端）ID，再前往微软授权。启动器会保存这个公开 ID，供后续登录使用。使用同一应用的玩家可共用客户端 ID，各自登录自己的微软账号。
 
 CurseForge 需要单独配置 API Key。未配置时仍可使用 Modrinth。
 

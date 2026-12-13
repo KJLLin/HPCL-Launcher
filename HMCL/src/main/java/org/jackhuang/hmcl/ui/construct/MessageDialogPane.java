@@ -89,7 +89,9 @@ public final class MessageDialogPane extends HBox {
             StackPane titlePane = new StackPane();
             titlePane.getStyleClass().addAll("jfx-layout-heading", "title");
             Label heading = new Label(title != null ? title : type.getDisplayName());
-            if (type == MessageType.SUCCESS && text.equals(i18n("install.success"))) {
+            // Keyed on the message type only: matching the localised text broke as
+            // soon as the wording changed.
+            if (type == MessageType.SUCCESS) {
                 getStyleClass().add("hpcl-success-dialog");
                 var badge = new StackPane(type.getIcon().createIcon(22));
                 badge.getStyleClass().add("hpcl-success-badge");

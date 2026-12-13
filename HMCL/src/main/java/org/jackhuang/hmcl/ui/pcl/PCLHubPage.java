@@ -268,13 +268,7 @@ public final class PCLHubPage extends BorderPane implements DecoratorPage {
             hint.setVisible(value == null || value.isEmpty());
             refreshHelp(value == null ? "" : value);
         });
-        var signIn = new javafx.scene.control.Button(I18n.i18n("hpcl.login.action"));
-        signIn.setOnAction(e -> Controllers.dialog(new org.jackhuang.hmcl.ui.account.MicrosoftAccountLoginPane()));
-        signIn.setMinWidth(Region.USE_PREF_SIZE);
-        HBox tools = new HBox(8, searchBox, signIn);
-        tools.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(searchBox, Priority.ALWAYS);
-        out.add(card("帮助", tools, helpList));
+        out.add(card("帮助", searchBox, helpList));
         out.add(card("快速上手",
                 text("① 在「下载」页安装游戏版本或整合包。\n" +
                         "② 返回主页，用左栏选择版本与账号。\n" +
