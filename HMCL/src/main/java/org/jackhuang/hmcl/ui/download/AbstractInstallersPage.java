@@ -176,7 +176,7 @@ public abstract class AbstractInstallersPage extends Control implements WizardPa
             // --- PCL2 BtnStart: a wide, centred, blue pill "开始下载" button ---
             {
                 JFXButton installButton = new JFXButton("开始下载");
-                installButton.getStyleClass().addAll("jfx-button", "hpcl-launch-button",
+                installButton.getStyleClass().addAll("jfx-button",
                         "hpcl-download-start-button");
                 installButton.disableProperty().bind(control.installable.not());
                 installButton.setPrefWidth(220);

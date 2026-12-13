@@ -46,6 +46,7 @@ import org.jackhuang.hmcl.addon.repository.ModrinthRemoteAddonRepository;
 import org.jackhuang.hmcl.setting.DownloadProviders;
 import org.jackhuang.hmcl.task.Schedulers;
 import org.jackhuang.hmcl.task.Task;
+import org.jackhuang.hmcl.ui.animation.TransitionPane;
 import org.jackhuang.hmcl.ui.Controllers;
 import org.jackhuang.hmcl.ui.FXUtils;
 import org.jackhuang.hmcl.ui.WeakListenerHolder;
@@ -67,7 +68,7 @@ import static org.jackhuang.hmcl.ui.FXUtils.stringConverter;
 import static org.jackhuang.hmcl.util.i18n.I18n.i18n;
 import static org.jackhuang.hmcl.util.javafx.ExtendedProperties.selectedItemPropertyFor;
 
-public class DownloadListPage extends Control implements DecoratorPage, VersionPage.GameInstanceLoadable {
+public class DownloadListPage extends Control implements TransitionPane.Cacheable, DecoratorPage, VersionPage.GameInstanceLoadable {
     protected final ReadOnlyObjectWrapper<State> state = new ReadOnlyObjectWrapper<>();
     private final BooleanProperty loading = new SimpleBooleanProperty(false);
     private final BooleanProperty failed = new SimpleBooleanProperty(false);
@@ -596,7 +597,9 @@ public class DownloadListPage extends Control implements DecoratorPage, VersionP
 
                     @Override
                     protected void updateItem(RemoteAddon item, boolean empty) {
+                        boolean unchanged = getItem() == item && isEmpty() == empty;
                         super.updateItem(item, empty);
+                        if (unchanged) return;
                         if (empty || item == null) {
                             setGraphic(null);
                         } else {

@@ -1396,6 +1396,13 @@ code, .monospace { -fx-font-family: "Noto Sans Mono CJK SC", "Consolas", "DejaVu
  * PCL TaskManager page: PageSpeedLeft (200px stats) + PageSpeedRight   *
  * (PanMain card flow, one MyCard per LoaderTaskbar entry)              *
  * ------------------------------------------------------------------ */
+/* Match the download page's navigation drawer width. */
+.hpcl-download-sidebar {
+    -fx-min-width: 200;
+    -fx-pref-width: 200;
+    -fx-max-width: 200;
+}
+
 .hpcl-download-task-page { -fx-background-color: transparent; }
 .hpcl-task-stats {
     -fx-background-color: #FFFFFF;
@@ -1432,6 +1439,7 @@ code, .monospace { -fx-font-family: "Noto Sans Mono CJK SC", "Consolas", "DejaVu
     -fx-font-family: -hpcl-typeface;
 }
 .hpcl-task-card-percent {
+    -fx-fill: -hpcl-c3;
     -fx-font-size: 13px;
     -fx-font-weight: bold;
     -fx-text-fill: -hpcl-c3;
@@ -1477,6 +1485,7 @@ code, .monospace { -fx-font-family: "Noto Sans Mono CJK SC", "Consolas", "DejaVu
     -fx-font-family: -hpcl-typeface;
 }
 .hpcl-task-glyph-running {
+    -fx-fill: -hpcl-c3;
     -fx-text-fill: -hpcl-c3;
     -fx-font-size: 12px;
     -fx-font-weight: bold;
@@ -1608,7 +1617,6 @@ code, .monospace { -fx-font-family: "Noto Sans Mono CJK SC", "Consolas", "DejaVu
 .hpcl-hub-flow {
     -fx-padding: 25 25 10 25;
     -fx-spacing: 15;
-    -fx-max-width: 820;
     -fx-background-color: transparent;
 }
 .hpcl-hub-card-title {
@@ -1798,8 +1806,11 @@ code, .monospace { -fx-font-family: "Noto Sans Mono CJK SC", "Consolas", "DejaVu
 }
 /* BtnStart: centred blue pill with a download glyph. */
 .jfx-button.hpcl-download-start-button {
+    -fx-pref-width: 220;
+    -fx-max-width: 220;
+    -fx-padding: 8 20;
     -fx-background-color: -hpcl-button-gradient;
-    -fx-background-radius: 22;
+    -fx-background-radius: 12;
     -fx-text-fill: white;
     -fx-font-size: 15px;
     -fx-font-weight: bold;
@@ -1973,3 +1984,12 @@ code, .monospace { -fx-font-family: "Noto Sans Mono CJK SC", "Consolas", "DejaVu
 /* BtnLaunch is now a StackPane: title slightly above centre, LabVersion
    pinned near the bottom (Padding 30,0,30,15 in PCL2). */
 .launch-pane > .jfx-button .hpcl-launch-graphic { -fx-padding: 0; }
+
+.hpcl-java-cup { -fx-fill: -hpcl-c3; }
+.hpcl-success-badge {
+    -fx-background-color: #dcf6e9;
+    -fx-background-radius: 20;
+    -fx-padding: 8;
+}
+.hpcl-success-badge .svg { -fx-fill: #18805a; }
+.hpcl-success-dialog .jfx-layout-heading { -fx-border-color: transparent transparent #bde7d3 transparent; }

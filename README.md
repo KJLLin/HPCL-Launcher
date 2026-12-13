@@ -34,6 +34,8 @@
 - **滚动惯性**（`PCLScrollViewer`，对应 `MyScrollViewer.vb`）：替换 HMCL 的 MaterialFX 摩擦模型，滚轮一格按 `WHEEL_TO_PCL = 3.0` 换算（WPF 120 ↔ JavaFX 40px），300ms `OutFluent` 缓动到目标；快滚是「延长目标」而非叠加动画，跟手且可精确停住；`FXUtils.smoothScrolling` 全局接入，所有页面手感统一
 - 球堆栈固定 40px 足迹并 `pickOnBounds(false)`，不会吞掉卡片流的鼠标 / 滚轮事件
 
+- 加载镐、首页卡片和「更多」侧栏的入场动画使用浮点插值。快速切换下载标签时，旧转场会停止并恢复缓存状态。
+
 ### 图标库
 
 - 图标全部为可控 24×24 纯几何路径，**64 个语义图标**覆盖 `SVG` 的 **107 个枚举**，逐项按 PCL2 语义映射（启动三角 / 下载箭头 / wifi / 六边形齿轮 / 四宫格 / 镐子 / 放大镜……）
@@ -46,6 +48,7 @@
 - 任务中心 `PCLDownloadCenter`：以 `TaskListener` 桥接真实 `TaskExecutor`，任务管理页 / 悬浮球 / 左栏共用同一份数据
 - PCL2 蓝色下载悬浮球（`MyExtraButton` 复刻：自底部进度填充、速度胶囊、按压与 hover 动画），仅在有任务且不在任务页时显示
 - 任务管理页：四组统计（总进度 / 下载速度 / 剩余文件 / 剩余线程）+ 卡片流；子任务行按 `✓ / NN% / ••• / ✕` 显示状态，失败可复制错误详情
+- 安装任务按游戏资源、游戏组件和版本与资源清单汇总文件，显示各组完成数与总数。取消的任务单独标记，真正失败的任务保留错误详情。
 - 进度按源码公式 `p = p * 0.9 + raw * 0.1` 平滑；活动任务硬钳制 99%，仅在 `onStop(success=true)` 时置 100%，避免"假 100%"
 
 ### 启动流程
@@ -56,7 +59,8 @@
 
 ### 安装与账户
 
-- 安装新游戏页：名称卡片 + 纵向加载器行（Forge / NeoForge / Fabric…）+ 蓝色胶囊「开始下载」大按钮
+- 安装新游戏页可选择 Forge、NeoForge、Fabric 等加载器。点击居中的「开始下载」并通过名称检查后，页面自动转到下载管理。安装成功后会显示带绿色勾选图标的提示。
+- Java 管理列表用咖啡杯图标标记运行时，并显示主版本号、供应商和本机路径。
 - 主页账号切换浮层，正版 / 离线徽标
 - 页面加载卡 `PCLPageLoader`（居中白卡 + 镐子 + 进度文本），替代原 HMCL 的转圈加载
 
@@ -101,13 +105,15 @@
 - exe 壳模板为 `config/launcher/HMCLauncher.exe`（已随仓库提供，以 `git add -f` 有意纳入，`*.exe` 的忽略规则对其不适用）；该文件缺失时 `makeExecutables` 无法生成 exe
 - 入口类：`org.jackhuang.hmcl.Main`
 - 版本号来自 `hmcl.version`；`VERSION_TYPE` 环境变量可设 `stable / nightly / dev`（未设置时默认标记为 `dev`，即「开发中，尚无正式版」；不会伪装成 `stable`）
-- 微软登录 / CurseForge 需要构建时注入 `MICROSOFT_AUTH_ID`、`CURSEFORGE_API_KEY`（见下方「服务凭据」）；未配置时对应功能不可用，但 Modrinth、离线账户、外置登录均正常
+- 本分支支持在登录窗口填写微软应用客户端 ID，也可在构建时通过 `MICROSOFT_AUTH_ID` 提供。CurseForge 下载源使用单独的 `CURSEFORGE_API_KEY`。
 
 <a id="credentials"></a>
 
 ## 服务凭据（自行注册，不随发行版内置）
 
-HPCL 是社区分支，**不内置 HMCL 官方的微软 OAuth 客户端 ID 与 CurseForge API Key**。这两项属于官方账号的私有凭据，复用会违反服务条款、消耗官方配额，且官方可随时吊销。因此公开发布的版本中两者为空：微软登录按钮会明确说明原因并禁用，CurseForge 下载源不出现（**Modrinth 完全可用**）。这不是安装损坏。
+首次使用本分支的微软登录时，打开 **更多 → 帮助 → 微软正版登录**。若构建未配置客户端 ID，输入获准访问 Minecraft Java 服务的应用程序（客户端）ID，再前往微软授权。启动器会保存这个公开 ID，供后续登录使用。使用同一应用的玩家可共用客户端 ID，各自登录自己的微软账号。
+
+CurseForge 需要单独配置 API Key。未配置时仍可使用 Modrinth。
 
 如需启用，请自己注册后在**构建时**注入（值不写入本仓库、不提交、不写进下载站或 Release 正文）：
 

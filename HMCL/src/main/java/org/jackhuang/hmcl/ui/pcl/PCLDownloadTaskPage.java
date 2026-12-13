@@ -256,7 +256,7 @@ public final class PCLDownloadTaskPage extends BorderPane implements DecoratorPa
         private final PCLDownloadCenter.DownloadTask task;
         private final VBox rows = new VBox();
         private final Map<PCLDownloadCenter.SubTask, Node> rowNodes = new HashMap<>();
-        private final Label percent = new Label();
+        private final javafx.scene.text.Text percent = new javafx.scene.text.Text();
         private final Rectangle fill = new Rectangle(0, 4);
         private final StackPane track = new StackPane();
         private final Label errorLabel = new Label();
@@ -273,8 +273,9 @@ public final class PCLDownloadTaskPage extends BorderPane implements DecoratorPa
 
             percent.getStyleClass().add("hpcl-task-card-percent");
             percent.textProperty().bind(Bindings.createStringBinding(
-                    () -> (int) Math.floor(Math.max(0, Math.min(1, task.getProgress())) * 100) + " %",
-                    task.progressProperty()));
+                    () -> task.getStatus() == PCLDownloadCenter.Status.CANCELLED ? "已取消"
+                            : (int) Math.floor(Math.max(0, Math.min(1, task.getProgress())) * 100) + " %",
+                    task.progressProperty(), task.statusProperty()));
 
             Button cancel = new Button();
             cancel.getStyleClass().add("hpcl-task-card-cancel");
@@ -282,7 +283,10 @@ public final class PCLDownloadTaskPage extends BorderPane implements DecoratorPa
             closeIcon.getStyleClass().add("hpcl-task-card-cancel-icon");
             cancel.setGraphic(closeIcon);
             cancel.setTooltip(null);
-            cancel.setOnAction(e -> task.cancel());
+            cancel.setOnAction(e -> {
+                if (task.isActive()) task.cancel();
+                else PCLDownloadCenter.getInstance().remove(task);
+            });
 
             Region spring = new Region();
             HBox.setHgrow(spring, Priority.ALWAYS);
@@ -396,7 +400,7 @@ public final class PCLDownloadTaskPage extends BorderPane implements DecoratorPa
     private static final class SubTaskRow extends HBox {
         private final PCLDownloadCenter.SubTask sub;
         private final Label waiting = new Label("•••");
-        private final Label running = new Label("0%");
+        private final javafx.scene.text.Text running = new javafx.scene.text.Text("0%");
         private final Node done;
         private final Node failed;
         private final StackPane glyphBox = new StackPane();
@@ -438,11 +442,11 @@ public final class PCLDownloadTaskPage extends BorderPane implements DecoratorPa
 
         private void update() {
             PCLDownloadCenter.Status s = sub.getStatus();
-            waiting.setVisible(s == PCLDownloadCenter.Status.WAITING);
+            waiting.setText(s == PCLDownloadCenter.Status.CANCELLED ? "—" : "•••");
+            waiting.setVisible(s == PCLDownloadCenter.Status.WAITING || s == PCLDownloadCenter.Status.CANCELLED);
             running.setVisible(s == PCLDownloadCenter.Status.RUNNING);
             done.setVisible(s == PCLDownloadCenter.Status.FINISHED);
-            failed.setVisible(s == PCLDownloadCenter.Status.FAILED
-                    || s == PCLDownloadCenter.Status.CANCELLED);
+            failed.setVisible(s == PCLDownloadCenter.Status.FAILED);
             int p = (int) Math.floor(Math.max(0, Math.min(1, sub.getProgress())) * 100);
             running.setText(p + "%");
         }

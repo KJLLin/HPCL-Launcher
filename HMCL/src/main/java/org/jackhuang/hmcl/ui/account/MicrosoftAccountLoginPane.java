@@ -142,21 +142,28 @@ public class MicrosoftAccountLoginPane extends JFXDialogLayout implements Dialog
         setBody(rootContainer);
         rootContainer.setAlignment(Pos.TOP_CENTER);
 
-        if (Accounts.OAUTH_CALLBACK.getClientId().isEmpty()) {
-            // HPCL ships without a Microsoft OAuth client id. The upstream hint
-            // points users at the official HMCL download, which is misleading
-            // for a fork: explain the real reason and the usable alternatives.
-            var credentialHint = new HintPane(MessageDialogPane.MessageType.INFO);
-            credentialHint.setSegment(i18n("hpcl.credentials.microsoft.disabled"));
-            rootContainer.getChildren().add(credentialHint);
-            var guide = new HintPane(MessageDialogPane.MessageType.INFO);
-            guide.setSegment("<a href=\"" + Metadata.REPOSITORY_URL + "#credentials\">"
-                    + i18n("hpcl.credentials.guide") + "</a>");
-            rootContainer.getChildren().add(guide);
-            btnLogin.setDisable(true);
+        if (currentStep instanceof Step.Init && Accounts.OAUTH_CALLBACK.getDistributionClientId().isBlank()) {
+            Label hint = new Label(i18n("hpcl.login.client.hint"));
+            hint.setWrapText(true);
+            var field = new javafx.scene.control.TextField(Accounts.OAUTH_CALLBACK.getClientId());
+            field.setPromptText("Application (client) ID");
+            field.setAccessibleText(field.getPromptText());
+            var guide = new JFXHyperlink(i18n("hpcl.credentials.guide"));
+            guide.setExternalLink(Metadata.REPOSITORY_URL + "#credentials");
+            rootContainer.getChildren().addAll(hint, field, guide);
+            btnLogin.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+                    () -> !field.getText().trim().matches("(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"),
+                    field.textProperty()));
+            btnLogin.setOnAction(e -> {
+                settings().microsoftClientIdProperty().set(field.getText().trim());
+                this.step.set(new Step.StartAuthorizationCodeLogin());
+            });
+            field.setOnAction(e -> btnLogin.fire());
             loginButtonSpinner.setLoading(false);
             return;
         }
+        btnLogin.disableProperty().unbind();
+        btnLogin.setDisable(false);
 
         if (!IntegrityChecker.isOfficial()) {
             var unofficialHintPane = new HintPane(MessageDialogPane.MessageType.WARNING);
@@ -249,6 +256,11 @@ public class MicrosoftAccountLoginPane extends JFXDialogLayout implements Dialog
             HintPane errHintPane = new HintPane(MessageDialogPane.MessageType.ERROR);
             errHintPane.setSegment(failed.message());
             rootContainer.getChildren().add(errHintPane);
+            if (Accounts.OAUTH_CALLBACK.getDistributionClientId().isBlank()) {
+                JFXHyperlink edit = new JFXHyperlink(i18n("hpcl.login.client.edit"));
+                edit.setOnAction(e -> this.step.set(new Step.Init()));
+                rootContainer.getChildren().add(edit);
+            }
         }
 
         var linkBox = new FlowPane(8, 8);

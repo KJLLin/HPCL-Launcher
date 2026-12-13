@@ -96,7 +96,12 @@ public class DecoratorWizardDisplayer extends DecoratorTransitionPage implements
 
     @Override
     public void handleTask(SettingsMap settings, Task<?> task) {
+        boolean installing = getCurrentPage() instanceof org.jackhuang.hmcl.ui.download.AbstractInstallersPage;
         displayer.handleTask(settings, task);
+        if (installing) {
+            fireEvent(new PageCloseEvent());
+            org.jackhuang.hmcl.ui.Controllers.navigate(org.jackhuang.hmcl.ui.Controllers.getDownloadTaskPage());
+        }
     }
 
     @Override
