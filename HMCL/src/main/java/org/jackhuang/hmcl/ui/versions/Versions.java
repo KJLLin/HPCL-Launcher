@@ -22,8 +22,9 @@ import org.jackhuang.hmcl.setting.GameDirectoryManager;
 import com.jfoenix.controls.JFXButton;
 import javafx.application.Platform;
 import javafx.stage.FileChooser;
+import org.jackhuang.hmcl.util.platform.OperatingSystem;
+import org.jetbrains.annotations.Nullable;
 import org.jackhuang.hmcl.auth.Account;
-import org.jackhuang.hmcl.auth.authlibinjector.AuthlibInjectorAccount;
 import org.jackhuang.hmcl.download.DefaultDependencyManager;
 import org.jackhuang.hmcl.download.DownloadProvider;
 import org.jackhuang.hmcl.download.game.GameAssetDownloadTask;
@@ -38,8 +39,7 @@ import org.jackhuang.hmcl.task.Task;
 import org.jackhuang.hmcl.task.TaskExecutor;
 import org.jackhuang.hmcl.ui.Controllers;
 import org.jackhuang.hmcl.ui.FXUtils;
-import org.jackhuang.hmcl.ui.account.CreateAccountPane;
-import org.jackhuang.hmcl.ui.construct.DialogCloseEvent;
+import org.jackhuang.hmcl.ui.account.MicrosoftAccountLoginPane;
 import org.jackhuang.hmcl.ui.construct.MessageDialogPane;
 import org.jackhuang.hmcl.ui.construct.PromptDialogPane;
 import org.jackhuang.hmcl.ui.construct.Validator;
@@ -48,7 +48,6 @@ import org.jackhuang.hmcl.ui.export.ExportWizardProvider;
 import org.jackhuang.hmcl.util.StringUtils;
 import org.jackhuang.hmcl.util.TaskCancellationAction;
 import org.jackhuang.hmcl.util.io.FileUtils;
-import org.jackhuang.hmcl.util.platform.OperatingSystem;
 
 import java.io.IOException;
 import java.net.URI;
@@ -245,53 +244,43 @@ public final class Versions {
         }
     }
 
-    @SafeVarargs
-    public static void generateLaunchScript(HMCLGameRepository repository, String id, Consumer<LauncherHelper>... injecters) {
-        if (!checkVersionForLaunching(repository, id))
-            return;
-        ensureSelectedAccount(account -> {
-            FileChooser chooser = new FileChooser();
-            if (Files.isDirectory(repository.getRunDirectory(id)))
-                chooser.setInitialDirectory(repository.getRunDirectory(id).toFile());
-            chooser.setTitle(i18n("version.launch_script.save"));
-            if (OperatingSystem.CURRENT_OS == OperatingSystem.MACOS) {
-                chooser.getExtensionFilters().add(
-                        new FileChooser.ExtensionFilter(i18n("extension.command"), "*.command")
-                );
-            }
-            chooser.getExtensionFilters().add(OperatingSystem.CURRENT_OS == OperatingSystem.WINDOWS
-                    ? new FileChooser.ExtensionFilter(i18n("extension.bat"), "*.bat")
-                    : new FileChooser.ExtensionFilter(i18n("extension.sh"), "*.sh"));
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(i18n("extension.ps1"), "*.ps1"));
-            Path file = FileUtils.toPath(chooser.showSaveDialog(Controllers.getStage()));
-            if (file != null) {
-                if (!isValidScriptExtension(FileUtils.getExtension(file))) {
-                    String defaultExt = getDefaultScriptExtension();
-                    file = file.resolveSibling(file.getFileName().toString() + "." + defaultExt);
-                }
-
-                LauncherHelper launcherHelper = new LauncherHelper(repository, account, id);
-                for (Consumer<LauncherHelper> injecter : injecters) {
-                    injecter.accept(launcherHelper);
-                }
-                launcherHelper.makeLaunchScript(file);
-            }
-        });
+    /// Export a shortcut to the authenticated launcher.
+    public static void generateLaunchScript(HMCLGameRepository repository, String id) {
+        saveShortcut(repository, id, null);
     }
 
-    private static boolean isValidScriptExtension(String ext) {
-        if (OperatingSystem.CURRENT_OS == OperatingSystem.WINDOWS) {
-            return ext.equalsIgnoreCase("bat") || ext.equalsIgnoreCase("ps1");
-        }
-        return ext.equalsIgnoreCase("sh") || ext.equalsIgnoreCase("bash") || ext.equalsIgnoreCase("command") || ext.equalsIgnoreCase("ps1");
-    }
-
-    private static String getDefaultScriptExtension() {
-        return switch (OperatingSystem.CURRENT_OS) {
+    /// Use the native chooser for scripts, including quick play for a specific world.
+    private static void saveShortcut(HMCLGameRepository repository, String id, @Nullable String world) {
+        if (!checkVersionForLaunching(repository, id)) return;
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(i18n("version.launch_script.save"));
+        if (Files.isDirectory(repository.getRunDirectory(id)))
+            chooser.setInitialDirectory(repository.getRunDirectory(id).toFile());
+        String ext = switch (OperatingSystem.CURRENT_OS) {
             case WINDOWS -> "bat";
             case MACOS -> "command";
             default -> "sh";
         };
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(i18n("extension." + ext), "*." + ext));
+        if (OperatingSystem.CURRENT_OS == OperatingSystem.MACOS)
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(i18n("extension.sh"), "*.sh"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(i18n("extension.ps1"), "*.ps1"));
+        chooser.setSelectedExtensionFilter(chooser.getExtensionFilters().get(0));
+        chooser.setInitialFileName(id);
+        var chosen = chooser.showSaveDialog(Controllers.getStage());
+        if (chosen == null) return;
+        Path file = chosen.toPath();
+        String suffix = chooser.getSelectedExtensionFilter().getExtensions().get(0).substring(1);
+        String typed = FileUtils.getExtension(file).toLowerCase(java.util.Locale.ROOT);
+        boolean shell = OperatingSystem.CURRENT_OS != OperatingSystem.WINDOWS && List.of("sh", "bash", "command").contains(typed);
+        if (!shell && !typed.equals("ps1") && !typed.equals(ext))
+            file = file.resolveSibling(file.getFileName() + suffix);
+        try {
+            new LaunchShortcut(repository.getGameDirectory().getId(), id, world).save(file);
+            Controllers.dialog(i18n("version.launch_script.success", file.toAbsolutePath()));
+        } catch (IOException | IllegalArgumentException failure) {
+            Controllers.dialog(failure.toString(), i18n("version.launch_script.failed"), MessageDialogPane.MessageType.ERROR);
+        }
     }
 
     @SafeVarargs
@@ -317,8 +306,7 @@ public final class Versions {
     }
 
     public static void generateLaunchScriptForQuickEnterWorld(HMCLGameRepository repository, String id, String worldFolderName) {
-        generateLaunchScript(repository, id, launcherHelper ->
-                launcherHelper.setQuickPlayOption(new QuickPlayOption.SinglePlayer(worldFolderName)));
+        saveShortcut(repository, id, worldFolderName);
     }
 
     private static boolean checkVersionForLaunching(HMCLGameRepository repository, String id) {
@@ -337,34 +325,17 @@ public final class Versions {
         }
     }
 
+    /// Launch with the selected account; offline and external accounts are allowed.
     private static void ensureSelectedAccount(Consumer<Account> action) {
         Account account = Accounts.getSelectedAccount();
-        if (SettingsManager.isNewlyCreated() && !AuthlibInjectorServers.getServers().isEmpty() &&
-                !(account instanceof AuthlibInjectorAccount && AuthlibInjectorServers.getServers().contains(((AuthlibInjectorAccount) account).getServer()))) {
-            CreateAccountPane dialog = new CreateAccountPane(AuthlibInjectorServers.getServers().iterator().next());
-            dialog.addEventHandler(DialogCloseEvent.CLOSE, e -> {
-                Account newAccount = Accounts.getSelectedAccount();
-                if (newAccount == null) {
-                    // user cancelled operation
-                } else {
-                    Platform.runLater(() -> action.accept(newAccount));
-                }
-            });
-            Controllers.dialog(dialog);
-        } else if (account == null) {
-            CreateAccountPane dialog = new CreateAccountPane();
-            dialog.addEventHandler(DialogCloseEvent.CLOSE, e -> {
-                Account newAccount = Accounts.getSelectedAccount();
-                if (newAccount == null) {
-                    // user cancelled operation
-                } else {
-                    Platform.runLater(() -> action.accept(newAccount));
-                }
-            });
-            Controllers.dialog(dialog);
-        } else {
+        if (account != null) {
             action.accept(account);
+            return;
         }
+        Controllers.dialog(new MicrosoftAccountLoginPane(null, auth -> {
+            Account selected = Accounts.getSelectedAccount();
+            if (selected != null) Platform.runLater(() -> action.accept(selected));
+        }, null, false));
     }
 
     public static void modifyGlobalSettings(HMCLGameRepository repository) {
