@@ -40,6 +40,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
 import javafx.stage.Screen;
+import org.jackhuang.hmcl.download.LibraryAnalyzer;
 import org.jackhuang.hmcl.game.*;
 import org.jackhuang.hmcl.java.JavaManager;
 import org.jackhuang.hmcl.java.JavaRuntime;
@@ -1708,20 +1709,40 @@ public final class GameSettingsPage<S extends GameSettings> extends StackPane
                 return;
             }
 
-            updating.value = true;
-            try {
-                if (newValue) {
-                    instance.runningDirectoryProperty().setValue("");
-                    instance.getOverrideProperties().add(GameSettings.PROPERTY_RUNNING_DIRECTORY);
-                } else {
-                    instance.getOverrideProperties().remove(GameSettings.PROPERTY_RUNNING_DIRECTORY);
-                }
-            } finally {
-                updating.value = false;
+            if (!newValue && isCurrentInstanceModded()) {
+                // Isolation is what keeps a modded instance's saves, mods and config
+                // inside versions/<id>. Turning it off repoints the instance at the
+                // shared .minecraft, where its mods land in the folder every other
+                // instance and the official launcher read from. Ask first instead of
+                // doing that silently, and leave the toggle on if the user backs out.
+                Controllers.confirm(
+                        i18n("settings.game.isolation.disable.confirm"),
+                        i18n("settings.game.isolation"),
+                        MessageDialogPane.MessageType.WARNING,
+                        () -> {
+                            // The dialog is modal but the page behind it can still switch
+                            // instances. Acting on a stale capture would turn isolation off
+                            // for the instance the user has already left.
+                            if (currentSetting.get() != instance) {
+                                return;
+                            }
+                            applyInstanceIsolation(instance, false, updating, refresh);
+                        },
+                        () -> {
+                            if (currentSetting.get() != instance) {
+                                return;
+                            }
+                            updating.value = true;
+                            try {
+                                button.setSelected(true);
+                            } finally {
+                                updating.value = false;
+                            }
+                        });
+                return;
             }
-            refresh.invalidated(instance);
 
-            fireEvent(new VersionPage.WorkingDirChangedEvent());
+            applyInstanceIsolation(instance, newValue, updating, refresh);
         });
 
         currentSetting.addListener((observable, oldValue, newValue) -> {
@@ -1739,6 +1760,40 @@ public final class GameSettingsPage<S extends GameSettings> extends StackPane
         if (setting instanceof GameSettings.Instance instance) {
             instance.addListener(weakRefresh);
             refresh.invalidated(setting);
+        }
+    }
+
+    /// Writes the isolation flag of one instance and refreshes the page.
+    private void applyInstanceIsolation(GameSettings.Instance instance, boolean isolated,
+                                        Holder<Boolean> updating, InvalidationListener refresh) {
+        updating.value = true;
+        try {
+            if (isolated) {
+                instance.runningDirectoryProperty().setValue("");
+                instance.getOverrideProperties().add(GameSettings.PROPERTY_RUNNING_DIRECTORY);
+            } else {
+                instance.getOverrideProperties().remove(GameSettings.PROPERTY_RUNNING_DIRECTORY);
+            }
+        } finally {
+            updating.value = false;
+        }
+        refresh.invalidated(instance);
+
+        fireEvent(new VersionPage.WorkingDirChangedEvent());
+    }
+
+    /// Whether the selected instance has a mod loader (Forge, Fabric, ...) installed.
+    private boolean isCurrentInstanceModded() {
+        if (repository == null || instanceId == null) {
+            return false;
+        }
+        try {
+            Version resolved = repository.getResolvedPreservingPatchesVersion(instanceId);
+            @Nullable String gameVersion = repository.getGameVersion(resolved).orElse(null);
+            return LibraryAnalyzer.analyze(resolved, gameVersion).hasModLoader();
+        } catch (Exception e) {
+            // A half-installed instance must not block a settings toggle.
+            return false;
         }
     }
 

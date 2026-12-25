@@ -71,6 +71,11 @@ public final class Metadata {
     public static final String CHANGELOG_URL = REPOSITORY_RELEASES_URL;
     /// The licence that governs this build (GPLv3), not upstream's EULA page.
     public static final String EULA_URL = REPOSITORY_URL + "/blob/main/LICENSE";
+    /// Manual JDK sources offered when the user declines the automatic download.
+    /// Microsoft's own build first, since it is the least surprising origin to point
+    /// a user at. Temurin covers Java 8, which Microsoft does not publish.
+    public static final String JAVA_DOWNLOAD_URL_MICROSOFT = "https://learn.microsoft.com/java/openjdk/download";
+    public static final String JAVA_DOWNLOAD_URL_ADOPTIUM = "https://adoptium.net/temurin/releases/";
     public static final String GROUPS_URL = "https://www.bilibili.com/opus/905435541874409529";
 
     public static final String BUILD_CHANNEL = JarUtils.getAttribute("hmcl.version.type", "nightly");
