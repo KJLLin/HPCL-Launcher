@@ -345,7 +345,8 @@ public final class PCLHubPage extends BorderPane implements DecoratorPage {
         buildCredentials(out);
         out.add(card("致谢",
                 text("感谢 HMCL 与 PCL 开源社区提供的实现参考。本启动器仅复用其设计参数，代码为独立实现。", "hpcl-hub-text"),
-                link("HMCL 项目主页", Metadata.PUBLISH_URL),
+                // Points at the source repository, not at upstream's download site.
+                link("HMCL 项目主页", "https://github.com/HMCL-dev/HMCL"),
                 actionLink("查看许可证与依赖", () ->
                         Controllers.navigate(new org.jackhuang.hmcl.ui.main.AboutPage()))));
     }

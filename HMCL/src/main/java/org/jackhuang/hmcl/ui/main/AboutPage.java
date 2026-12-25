@@ -159,7 +159,9 @@ public final class AboutPage extends SpinnerPane {
             claim.setTitle(i18n("about.claim"));
             claim.setSubtitle(i18n("about.claim.statement"));
 
-            var openSource = LineButton.createExternalLinkButton("https://github.com/HMCL-dev/HMCL");
+            // "Open source" must point at the sources of THIS build; upstream's
+            // repository does not correspond to the code that ships here.
+            var openSource = LineButton.createExternalLinkButton(Metadata.REPOSITORY_URL);
             openSource.setLargeTitle(true);
             openSource.setTitle(i18n("about.open_source"));
             openSource.setSubtitle(i18n("about.open_source.statement"));

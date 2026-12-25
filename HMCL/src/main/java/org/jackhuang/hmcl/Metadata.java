@@ -53,16 +53,24 @@ public final class Metadata {
     /// HPCL's own source repository and release page (shown on the About pages).
     public static final String REPOSITORY_URL = "https://github.com/KJLLin/HPCL-Launcher";
     public static final String REPOSITORY_RELEASES_URL = REPOSITORY_URL + "/releases";
+    /// Support channel for this fork. Upstream's help page and tracker cannot
+    /// answer for a modified build, so crash dialogs, the feedback page and the
+    /// help button all route here instead.
+    public static final String ISSUES_URL = REPOSITORY_URL + "/issues";
 
     public static final String PUBLISH_URL = "https://hmcl.huangyuhui.net";
     public static final String DOWNLOAD_URL = PUBLISH_URL + "/download";
     public static final String HMCL_UPDATE_URL = System.getProperty("hmcl.update_source.override", PUBLISH_URL + "/api/update_link");
-    public static final String MANUAL_UPDATE_URL = "https://github.com/HMCL-dev/HMCL/releases";
+    /// A failed self-update must not send users to upstream's release page: that
+    /// artifact is a different product and would replace this build.
+    public static final String MANUAL_UPDATE_URL = REPOSITORY_RELEASES_URL;
 
     public static final String DOCS_URL = "https://docs.hmcl.net";
-    public static final String CONTACT_URL = DOCS_URL + "/help.html";
-    public static final String CHANGELOG_URL = DOCS_URL + "/changelog/";
-    public static final String EULA_URL = DOCS_URL + "/eula/hmcl.html";
+    /// Support requests go to this fork's tracker, not to upstream's help page.
+    public static final String CONTACT_URL = ISSUES_URL;
+    public static final String CHANGELOG_URL = REPOSITORY_RELEASES_URL;
+    /// The licence that governs this build (GPLv3), not upstream's EULA page.
+    public static final String EULA_URL = REPOSITORY_URL + "/blob/main/LICENSE";
     public static final String GROUPS_URL = "https://www.bilibili.com/opus/905435541874409529";
 
     public static final String BUILD_CHANNEL = JarUtils.getAttribute("hmcl.version.type", "nightly");

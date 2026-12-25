@@ -57,6 +57,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.Supplier;
@@ -108,8 +110,17 @@ public class DownloadPage extends DecoratorAnimatedPage implements DecoratorPage
         modTab.setNodeSupplier(loadVersionFor(() -> HMCLLocalizedDownloadListPage.ofMod(FOR_MOD, true)));
         resourcePackTab.setNodeSupplier(loadVersionFor(() -> HMCLLocalizedDownloadListPage.ofResourcePack(FOR_RESOURCE_PACK, true)));
         shaderTab.setNodeSupplier(loadVersionFor(() -> HMCLLocalizedDownloadListPage.ofShaderPack(FOR_SHADER, true)));
-        worldTab.setNodeSupplier(loadVersionFor(() -> new DownloadListPage(CurseForgeRemoteAddonRepository.WORLDS)));
-        tab = new TabHeader(transitionPane, newGameTab, modpackTab, modTab, resourcePackTab, shaderTab, worldTab);
+        // CurseForge is the only source behind the world tab. Without an API key the
+        // tab would only ever open onto a failed request, so it is assembled
+        // conditionally instead of shipping a control that cannot work.
+        boolean worldSourceAvailable = CurseForgeRemoteAddonRepository.isAvailable();
+        List<TabHeader.Tab<?>> downloadTabs = new ArrayList<>(List.of(
+                newGameTab, modpackTab, modTab, resourcePackTab, shaderTab));
+        if (worldSourceAvailable) {
+            worldTab.setNodeSupplier(loadVersionFor(() -> new DownloadListPage(CurseForgeRemoteAddonRepository.WORLDS)));
+            downloadTabs.add(worldTab);
+        }
+        tab = new TabHeader(transitionPane, downloadTabs.toArray(TabHeader.Tab[]::new));
 
         GameDirectoryManager.registerVersionsListener(this::loadVersions);
 
@@ -122,8 +133,10 @@ public class DownloadPage extends DecoratorAnimatedPage implements DecoratorPage
                 .addNavigationDrawerTab(tab, modTab, i18n("mods"), SVG.EXTENSION, SVG.EXTENSION_FILL)
                 .addNavigationDrawerTab(tab, modpackTab, i18n("modpack"), SVG.PACKAGE2, SVG.PACKAGE2_FILL)
                 .addNavigationDrawerTab(tab, resourcePackTab, i18n("resourcepack"), SVG.TEXTURE)
-                .addNavigationDrawerTab(tab, shaderTab, i18n("download.shader"), SVG.WB_SUNNY, SVG.WB_SUNNY_FILL)
-                .addNavigationDrawerTab(tab, worldTab, i18n("world"), SVG.PUBLIC);
+                .addNavigationDrawerTab(tab, shaderTab, i18n("download.shader"), SVG.WB_SUNNY, SVG.WB_SUNNY_FILL);
+        if (worldSourceAvailable) {
+            sideBar.addNavigationDrawerTab(tab, worldTab, i18n("world"), SVG.PUBLIC);
+        }
         FXUtils.setLimitWidth(sideBar, 200);
         getLeft().getStyleClass().add("hpcl-download-sidebar");
         setLeft(sideBar);
