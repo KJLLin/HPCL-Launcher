@@ -18,7 +18,6 @@
 package org.jackhuang.hmcl.ui.construct;
 
 import javafx.animation.*;
-import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -30,12 +29,11 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
-import javafx.scene.transform.Rotate;
 import javafx.scene.transform.Scale;
 import javafx.util.Duration;
 import org.jackhuang.hmcl.ui.FXUtils;
 import org.jackhuang.hmcl.ui.animation.ContainerAnimations;
-import org.jackhuang.hmcl.ui.animation.Motion;
+import org.jackhuang.hmcl.ui.animation.AnimationUtils;
 import org.jackhuang.hmcl.ui.animation.TransitionPane;
 import org.jackhuang.hmcl.util.javafx.MappedObservableList;
 import org.jetbrains.annotations.Nullable;
@@ -77,30 +75,29 @@ public class TabHeader extends Control implements TabControl, PageAware {
 
     public void select(Tab<?> tab, boolean playAnimation) {
         Tab<?> oldTab = getSelectionModel().getSelectedItem();
+        if (oldTab == tab && tab.isInitialized()
+                && (contentPane == null || contentPane.getCurrentNode() == tab.getNode())) return;
         if (oldTab != null) {
             if (oldTab.getNode() instanceof PageAware pageAware) {
                 pageAware.onPageHidden();
             }
         }
 
-        tab.initializeIfNeeded();
-        if (tab.getNode() instanceof PageAware pageAware) {
-            pageAware.onPageShown();
-        }
-
         getSelectionModel().select(tab);
+        tab.initializeIfNeeded();
 
         if (contentPane != null) {
             if (playAnimation && contentPane.getCurrentNode() != null) {
                 contentPane.setContent(tab.getNode(),
-                        ContainerAnimations.SLIDE_UP_FADE_IN,
-                        Motion.MEDIUM4,
-                        Motion.EASE_IN_OUT_CUBIC_EMPHASIZED
+                        org.jackhuang.hmcl.ui.animation.PCLAnimations.FORWARD,
+                        org.jackhuang.hmcl.ui.animation.PCLAnimations.DURATION,
+                        org.jackhuang.hmcl.ui.animation.PCLAnimations.EASE
                 );
             } else {
                 contentPane.setContent(tab.getNode(), ContainerAnimations.NONE);
             }
         }
+        if (tab.getNode() instanceof PageAware pageAware) pageAware.onPageShown();
     }
 
     @Override
@@ -168,10 +165,7 @@ public class TabHeader extends Control implements TabControl, PageAware {
             FXUtils.onChangeAndOperate(control.getSelectionModel().selectedItemProperty(), item -> {
                 isSelectingTab = true;
                 selectedTab = item;
-                Platform.runLater(() -> {
-                    header.setNeedsLayout2(true);
-                    header.layout();
-                });
+                header.requestLayout();
             });
 
             this.selectedTab = control.getSelectionModel().getSelectedItem();
@@ -192,7 +186,6 @@ public class TabHeader extends Control implements TabControl, PageAware {
             private final StackPane selectedTabLine;
             private final HeadersRegion headersRegion;
             private final Scale scale = new Scale(1, 1, 0, 0);
-            private final Rotate rotate = new Rotate(0, 0, 1);
             @SuppressWarnings({"FieldCanBeLocal", "unused"})
             private final ObservableList<Node> binding;
 
@@ -205,7 +198,7 @@ public class TabHeader extends Control implements TabControl, PageAware {
 
                 selectedTabLine = new StackPane();
                 selectedTabLine.setManaged(false);
-                selectedTabLine.getTransforms().addAll(scale, rotate);
+                selectedTabLine.getTransforms().add(scale);
                 selectedTabLine.setCache(true);
                 selectedTabLine.getStyleClass().addAll("tab-selected-line");
                 selectedTabLine.setPrefHeight(2);
@@ -213,8 +206,6 @@ public class TabHeader extends Control implements TabControl, PageAware {
                 getChildren().setAll(headersRegion, selectedTabLine);
                 headersRegion.setPickOnBounds(false);
                 headersRegion.prefHeightProperty().bind(heightProperty());
-                rotate.pivotXProperty().bind(Bindings.createDoubleBinding(() -> getSkinnable().getSide().isHorizontal() ? 0.0 : 1, getSkinnable().sideProperty()));
-                rotate.pivotYProperty().bind(Bindings.createDoubleBinding(() -> getSkinnable().getSide().isHorizontal() ? 1.0 : 0, getSkinnable().sideProperty()));
 
                 Bindings.bindContent(headersRegion.getChildren(), binding = MappedObservableList.create(getSkinnable().getTabs(), tab -> {
                     TabHeaderContainer container = new TabHeaderContainer(tab);
@@ -223,12 +214,21 @@ public class TabHeader extends Control implements TabControl, PageAware {
                 }));
             }
 
-            public void setNeedsLayout2(boolean value) {
-                setNeedsLayout(value);
-            }
-
-            private boolean isAnimating() {
-                return this.timeline != null && this.timeline.getStatus() == Animation.Status.RUNNING;
+            private void moveIndicator(boolean horizontal, double position, double length) {
+                double unit = horizontal ? selectedTabLine.prefWidth(-1) : selectedTabLine.prefHeight(-1);
+                if (unit <= 0 || length <= 0) return;
+                if (timeline != null) timeline.pause();
+                var offset = horizontal ? selectedTabLine.translateXProperty() : selectedTabLine.translateYProperty();
+                var stretch = horizontal ? scale.xProperty() : scale.yProperty();
+                if (!AnimationUtils.isAnimationEnabled() || getScene() == null || getWidth() == 0) {
+                    offset.set(position);
+                    stretch.set(length / unit);
+                    return;
+                }
+                timeline = new Timeline(new KeyFrame(Duration.millis(170),
+                        new KeyValue(offset, position, Interpolator.EASE_BOTH),
+                        new KeyValue(stretch, length / unit, Interpolator.EASE_BOTH)));
+                timeline.play();
             }
 
             @Override
@@ -324,51 +324,6 @@ public class TabHeader extends Control implements TabControl, PageAware {
                         return snapSize(height) + snappedTopInset() + snappedBottomInset();
                     }
 
-                    private void runTimeline(double newTransX, double newWidth) {
-                        double lineWidth = selectedTabLine.prefWidth(-1.0D);
-                        if (isAnimating()) {
-                            timeline.stop();
-                            double tempScaleX = scale.getX();
-                            if (rotate.getAngle() != 0.0D) {
-                                rotate.setAngle(0.0D);
-                                double tempWidth = tempScaleX * lineWidth;
-                                selectedTabLine.setTranslateX(selectedTabLine.getTranslateX() - tempWidth);
-                            }
-                        }
-
-                        double oldScaleX = scale.getX();
-                        double oldWidth = lineWidth * oldScaleX;
-                        double oldTransX = selectedTabLine.getTranslateX();
-                        double newScaleX = newWidth * oldScaleX / oldWidth;
-                        // newTransX += offsetStart * (double)this.direction;
-                        double transDiff = newTransX - oldTransX;
-                        if (transDiff < 0.0D) {
-                            selectedTabLine.setTranslateX(selectedTabLine.getTranslateX() + oldWidth);
-                            newTransX += newWidth;
-                            rotate.setAngle(180.0D);
-                        }
-
-                        timeline = new Timeline(
-                                new KeyFrame(
-                                        Duration.ZERO,
-                                        new KeyValue(selectedTabLine.translateXProperty(), selectedTabLine.getTranslateX(), Interpolator.EASE_BOTH)
-                                ),
-                                new KeyFrame(
-                                        Duration.seconds(0.24D),
-                                        new KeyValue(scale.xProperty(), newScaleX, Interpolator.EASE_BOTH),
-                                        new KeyValue(selectedTabLine.translateXProperty(), newTransX, Interpolator.EASE_BOTH)
-                                )
-                        );
-                        timeline.setOnFinished((finish) -> {
-                            if (rotate.getAngle() != 0.0D) {
-                                rotate.setAngle(0.0D);
-                                selectedTabLine.setTranslateX(selectedTabLine.getTranslateX() - newWidth);
-                            }
-
-                        });
-                        timeline.play();
-                    }
-
                     @Override
                     public void animateSelectionLine() {
                         double offset = 0.0D;
@@ -389,7 +344,7 @@ public class TabHeader extends Control implements TabControl, PageAware {
                             }
                         }
 
-                        this.runTimeline(selectedTabOffset, selectedTabWidth);
+                        moveIndicator(true, selectedTabOffset, selectedTabWidth);
                     }
                 }
 
@@ -463,51 +418,6 @@ public class TabHeader extends Control implements TabControl, PageAware {
                         return snapSize(height) + snappedTopInset() + snappedBottomInset();
                     }
 
-                    private void runTimeline(double newTransY, double newHeight) {
-                        double lineHeight = selectedTabLine.prefHeight(-1.0D);
-                        if (isAnimating()) {
-                            timeline.stop();
-                            double tempScaleY = scale.getY();
-                            if (rotate.getAngle() != 0.0D) {
-                                rotate.setAngle(0.0D);
-                                double tempHeight = tempScaleY * lineHeight;
-                                selectedTabLine.setTranslateY(selectedTabLine.getTranslateY() - tempHeight);
-                            }
-                        }
-
-                        double oldScaleY = scale.getY();
-                        double oldHeight = lineHeight * oldScaleY;
-                        double oldTransY = selectedTabLine.getTranslateY();
-                        double newScaleY = newHeight * oldScaleY / oldHeight;
-                        // newTransY += offsetStart * (double)this.direction;
-                        double transDiff = newTransY - oldTransY;
-                        if (transDiff < 0.0D) {
-                            selectedTabLine.setTranslateY(selectedTabLine.getTranslateY() + oldHeight);
-                            newTransY += newHeight;
-                            rotate.setAngle(180.0D);
-                        }
-
-                        timeline = new Timeline(
-                                new KeyFrame(
-                                        Duration.ZERO,
-                                        new KeyValue(selectedTabLine.translateYProperty(), selectedTabLine.getTranslateY(), Interpolator.EASE_BOTH)
-                                ),
-                                new KeyFrame(
-                                        Duration.seconds(1.24D),
-                                        new KeyValue(scale.yProperty(), newScaleY, Interpolator.EASE_BOTH),
-                                        new KeyValue(selectedTabLine.translateYProperty(), newTransY, Interpolator.EASE_BOTH)
-                                )
-                        );
-                        timeline.setOnFinished((finish) -> {
-                            if (rotate.getAngle() != 0.0D) {
-                                rotate.setAngle(0.0D);
-                                selectedTabLine.setTranslateY(selectedTabLine.getTranslateY() - newHeight);
-                            }
-
-                        });
-                        timeline.play();
-                    }
-
                     @Override
                     public void animateSelectionLine() {
                         double offset = 0.0D;
@@ -528,7 +438,7 @@ public class TabHeader extends Control implements TabControl, PageAware {
                             }
                         }
 
-                        this.runTimeline(selectedTabOffset, selectedTabHeight);
+                        moveIndicator(false, selectedTabOffset, selectedTabHeight);
                     }
                 }
 
@@ -604,10 +514,13 @@ public class TabHeader extends Control implements TabControl, PageAware {
 
                 FXUtils.onChangeAndOperate(tab.selectedProperty(), selected -> inner.pseudoClassStateChanged(SELECTED_PSEUDOCLASS_STATE, selected));
 
-                FXUtils.onClicked(this, () -> {
-                    this.setOpacity(1);
-                    getSkinnable().getSelectionModel().select(tab);
-                });
+                Runnable select = () -> {
+                    TabHeader header = getSkinnable();
+                    if (header.contentPane == null) header.getSelectionModel().select(tab);
+                    else header.select(tab);
+                };
+                org.jackhuang.hmcl.ui.animation.NavigationPress.install(this, select);
+                FXUtils.onClicked(this, select);
             }
         }
     }

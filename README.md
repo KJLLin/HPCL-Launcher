@@ -14,6 +14,8 @@
 
 HPCL 是一款独立的 Minecraft: Java Edition 启动器。它基于 [HMCL](https://github.com/HMCL-dev/HMCL) 3.16.4，使用 JavaFX 构建界面，交互设计参考 [PCL2](https://github.com/Meloong-Git/PCL)。由 [KJLLin](https://github.com/KJLLin) 和 [QinYibo2013](https://github.com/QinYibo2013) 共同开发。
 
+> **当前正式版本：3.17.2**　[下载与更新说明](https://github.com/KJLLin/HPCL-Launcher/releases/tag/v3.17.2)
+
 > **选择下载版本**　请认准标题中的版本号和代码提交。标有 `Ownership Review` 的独立送审包仅供审核，与本分支的功能和账户规则不同。
 
 <a id="quick-start"></a>
@@ -44,7 +46,7 @@ HPCL 是一款独立的 Minecraft: Java Edition 启动器。它基于 [HMCL](htt
 | 导出含存档的 ZIP | 在单文件打包页勾选「单人游戏存档（导出 ZIP）」，选择一个存档，输出格式会切换为 ZIP |
 | 管理 Java 和外观 | 在设置中管理运行时、主题、启动器字体和日志字体 |
 
-单文件打包支持「优先包内 Java」「每次询问」「优先本机 Java」。需要随包提供运行时时，请使用允许再分发且与目标环境兼容的 Windows 便携 Java。**发布前请检查授权和隐私**，尤其是模组、资源包、截图、存档和服务器地址。实例包不授予游戏所有权，也不应包含登录令牌。
+单文件打包默认使用 Windows 兼容模式（独立直启），也可选择原有标准模式。兼容模式使用原生启动程序，可设置 EXE 图标、打开时输入用户名、检测包内或本机 Java，必要时手动选择 Java。勾选内置 Java 后会准备并校验适合实例的 Windows x64 Temurin 运行时。可指定游戏初次启动语言、查看导出阶段和进度、速度、剩余时间与日志。旧版 Windows 能否运行游戏仍取决于 Java、Minecraft、加载器及驱动，尚未验证 Windows 7 真机。请只打包自己有权使用的游戏与资源。**发布前请检查授权和隐私**，尤其是模组、资源包、截图、存档和服务器地址。实例包不授予游戏所有权，也不应包含登录令牌。
 
 ## 账户与头像
 
@@ -78,25 +80,29 @@ HPCL 是一款独立的 Minecraft: Java Edition 启动器。它基于 [HMCL](htt
 
 <a id="build"></a>
 
+## 内核与界面
+
+目前内核基线仍为 HMCL 3.16.4。已接入上游版本检查和候选差异报告；3.17.3 仅完成评估，并非完整内核升级。参见 [同步机制](docs/HMCL-AUTOMATION.md)。本版还调整了字体、窗口大小和页面交互，保留正常切页动画并减少多余的抖动。
+
 ## 从源码构建
 
-使用带 JavaFX 的 JDK 21（例如 Zulu FX 或 Liberica Full）。仓库自带 Gradle Wrapper。Windows 下可将 `./gradlew` 替换为 `.\gradlew.bat`。
+使用带 JavaFX 的 JDK 21（例如 Zulu FX 或 Liberica Full）。仓库自带 Gradle Wrapper。含 Windows 兼容外壳的发行构建需要 MinGW-w64、CMake、Ninja 和 Python 3。Windows 下可将 `./gradlew` 替换为 `.\gradlew.bat`。
 
 ```bash
-git clone https://github.com/KJLLin/HPCL-Launcher.git
+git clone --branch v3.17.2 https://github.com/KJLLin/HPCL-Launcher.git
 cd HPCL-Launcher
 
 # 只构建可运行的 JAR
-./gradlew :HMCL:shadowJar
+VERSION_TYPE=stable ./gradlew :HMCL:shadowJar -PbuildCompat=true
 
 # 同时生成 JAR、EXE、SH 和 DEB
-./gradlew :HMCL:makeDeb
+VERSION_TYPE=stable ./gradlew :HMCL:makeDeb -PbuildCompat=true
 
 # 校验翻译并运行项目构建与测试
 ./gradlew :HMCL:checkTranslations build
 ```
 
-输出目录为 `HMCL/build/libs/`。未设置构建编号时，可通过 `GITHUB_SHA` 传入当前提交的完整哈希，生成带短提交号的开发版。版本前缀见 [config/project.properties](config/project.properties)，打包任务见 [HMCL/build.gradle.kts](HMCL/build.gradle.kts)。
+输出目录为 `HMCL/build/libs/`。未设置构建编号时，可通过 `GITHUB_SHA` 传入当前提交的完整哈希，生成带短提交号的开发版。正式发行时使用 `VERSION_TYPE=stable`，版本号与前缀见 [config/project.properties](config/project.properties)，打包任务见 [HMCL/build.gradle.kts](HMCL/build.gradle.kts)。
 
 | 目录 | 内容 |
 | --- | --- |

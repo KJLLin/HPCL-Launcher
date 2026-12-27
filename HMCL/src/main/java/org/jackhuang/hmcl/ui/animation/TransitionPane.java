@@ -41,6 +41,65 @@ public class TransitionPane extends StackPane {
     /// Restores temporary cache settings when a transition ends or is interrupted.
     private @Nullable Runnable restoreCache;
 
+    private @Nullable Node outgoing;
+    private boolean wasTransparent;
+
+    private void releaseOutgoing(boolean keepFrame) {
+        Node old = outgoing;
+        outgoing = null;
+        if (old == null) return;
+        if (!old.mouseTransparentProperty().isBound()) old.setMouseTransparent(wasTransparent);
+        if (!keepFrame) {
+            getChildren().remove(old);
+            AnimationUtils.reset(old, true);
+        }
+    }
+
+    private void switchPage(Node next, long request, AnimationProducer transition) {
+        Node front = currentNode;
+        Node back = outgoing;
+        if (activeAnimation != null) {
+            // stop() seeks to zero. Pause and detach instead so reversal starts
+            // at the exact rendered opacity and offset, including a fast A-B-A.
+            activeAnimation.setOnFinished(null);
+            activeAnimation.pause();
+            activeAnimation = null;
+        }
+        boolean reverse = back == next;
+        boolean retainBack = back != null && !reverse && back.getOpacity() > front.getOpacity();
+        releaseOutgoing(reverse || retainBack);
+        if (retainBack) {
+            getChildren().remove(front);
+            AnimationUtils.reset(front, true);
+            front = back;
+        }
+        outgoing = front;
+        wasTransparent = front.isMouseTransparent();
+        if (!front.mouseTransparentProperty().isBound()) front.setMouseTransparent(true);
+        currentNode = next;
+        if (reverse) {
+            next.toFront();
+        } else {
+            transition.init(this, front, next);
+            getChildren().add(next);
+            if (next instanceof org.jackhuang.hmcl.ui.decorator.DecoratorAnimatedPage page) {
+                org.jackhuang.hmcl.ui.pcl.PCLTheme.playSidebarEnter(page.getLeft());
+                org.jackhuang.hmcl.ui.pcl.PCLTheme.playPageEnter(page.getCenter());
+            } else if (next instanceof javafx.scene.layout.Pane || next instanceof javafx.scene.control.ScrollPane) {
+                org.jackhuang.hmcl.ui.pcl.PCLTheme.playPageEnter(next);
+            }
+        }
+        Animation motion = transition.animate(this, front, next,
+                PCLAnimations.DURATION, PCLAnimations.EASE);
+        activeAnimation = motion;
+        motion.setOnFinished(e -> {
+            if (navigation != request || activeAnimation != motion) return;
+            releaseOutgoing(false);
+            activeAnimation = null;
+        });
+        motion.play();
+    }
+
     public TransitionPane() {
         FXUtils.setOverflowHidden(this);
     }
@@ -59,11 +118,22 @@ public class TransitionPane extends StackPane {
 
     public void setContent(Node newView, AnimationProducer transition,
                            Duration duration, Interpolator interpolator) {
+        boolean pageMotion = transition == PCLAnimations.FORWARD || transition == PCLAnimations.BACKWARD;
+        if (newView == currentNode && pageMotion) return;
         long request = ++navigation;
+        if (pageMotion && currentNode != null && getWidth() > 0 && getHeight() > 0
+                && AnimationUtils.isAnimationEnabled() && (activeAnimation == null || outgoing != null)
+                && !isMouseTransparent() && getChildren().contains(currentNode)) {
+            switchPage(newView, request, transition);
+            return;
+        }
         if (activeAnimation != null) {
+            activeAnimation.setOnFinished(null);
             activeAnimation.stop();
+            if (currentNode != null) AnimationUtils.reset(currentNode, true);
             activeAnimation = null;
         }
+        releaseOutgoing(false);
         if (restoreCache != null) {
             restoreCache.run();
             restoreCache = null;
@@ -75,6 +145,13 @@ public class TransitionPane extends StackPane {
         if (!AnimationUtils.isAnimationEnabled() || previousNode == null || transition == ContainerAnimations.NONE) {
             AnimationUtils.reset(newView, true);
             getChildren().setAll(newView);
+            return;
+        }
+
+        if (pageMotion) {
+            getChildren().setAll(previousNode);
+            currentNode = previousNode;
+            switchPage(newView, request, transition);
             return;
         }
 

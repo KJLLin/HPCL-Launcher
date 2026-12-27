@@ -28,128 +28,40 @@ import javafx.util.Duration;
 import org.jackhuang.hmcl.ui.animation.TransitionPane.AnimationProducer;
 import org.jackhuang.hmcl.ui.pcl.PCLTheme;
 import org.jetbrains.annotations.NotNullByDefault;
-import org.jetbrains.annotations.Nullable;
 
-/// Page transitions modelled on PCL's `FormMain.PageChangeAnim`.
-///
-/// PCL hides the old page in ~110ms and shows the new one from a small offset
-/// over ~350ms with `AniEaseOutFluent` / `AniEaseOutBack`. The total duration
-/// here is 460ms, matching `110 + 350`.
+/// PCL starts the two panels separately. Only the new page is interactive
+/// from the first pulse. Back mirrors forward without waiting for a separate exit phase.
 @NotNullByDefault
 public final class PCLAnimations {
-
-    /// Total duration of a PCL page switch.
-    public static final Duration DURATION = Duration.millis(460);
-
-    /// PCL `AniEaseOutFluent(Middle)`.
+    public static final Duration DURATION = Duration.millis(205);
     public static final Interpolator EASE = PCLTheme.OUT_MIDDLE;
+    public static final AnimationProducer FORWARD = new PageMotion(1);
+    public static final AnimationProducer BACKWARD = new PageMotion(-1);
+    public static final AnimationProducer FADE_SCALE = FORWARD;
 
-    /// Entering a sub page: old page fades to the left, new page slides in from
-    /// the right while fading in.
-    public static final AnimationProducer FORWARD = new AnimationProducer() {
+    private record PageMotion(int direction) implements AnimationProducer {
         @Override
         public void init(TransitionPane container, Node previousNode, Node nextNode) {
-            AnimationUtils.reset(previousNode, true);
-            AnimationUtils.reset(nextNode, true);
-            nextNode.setTranslateX(24);
-            nextNode.setOpacity(0);
+            AnimationUtils.reset(nextNode, false);
+            nextNode.setTranslateY(direction * 9);
         }
 
         @Override
-        public Animation animate(Pane container, Node previousNode, Node nextNode,
-                                 Duration duration, Interpolator interpolator) {
-            Duration hide = duration.multiply(0.24);
-            Interpolator out = interpolator == null ? EASE : interpolator;
+        public Animation animate(Pane container, Node previous, Node next, Duration duration, Interpolator interpolator) {
+            // Don't yank a partially visible, interrupted page across its resting position.
+            double exit = previous.getTranslateY() == 0 ? -6 * direction : previous.getTranslateY();
             return new Timeline(
-                    new KeyFrame(Duration.ZERO,
-                            new KeyValue(previousNode.opacityProperty(), 1, PCLTheme.IN_MIDDLE),
-                            new KeyValue(previousNode.translateXProperty(), 0, PCLTheme.IN_MIDDLE),
-                            new KeyValue(nextNode.opacityProperty(), 0, out),
-                            new KeyValue(nextNode.translateXProperty(), 24, out)),
-                    new KeyFrame(hide,
-                            new KeyValue(previousNode.opacityProperty(), 0, PCLTheme.IN_MIDDLE),
-                            new KeyValue(previousNode.translateXProperty(), -12, PCLTheme.IN_MIDDLE),
-                            new KeyValue(nextNode.opacityProperty(), 0, out),
-                            new KeyValue(nextNode.translateXProperty(), 24, out)),
-                    new KeyFrame(duration,
-                            new KeyValue(nextNode.opacityProperty(), 1, out),
-                            new KeyValue(nextNode.translateXProperty(), 0, out))
-            );
+                    new KeyFrame(Duration.millis(140),
+                            new KeyValue(previous.opacityProperty(), 0, Interpolator.EASE_BOTH),
+                            new KeyValue(previous.translateYProperty(), exit, Interpolator.EASE_OUT)),
+                    new KeyFrame(Duration.millis(155), new KeyValue(next.opacityProperty(), 1, PCLTheme.OUT_WEAK)),
+                    new KeyFrame(duration, new KeyValue(next.translateYProperty(), 0, interpolator)));
         }
 
-        @Override
-        public @Nullable AnimationProducer opposite() {
-            return BACKWARD;
+        @Override public AnimationProducer opposite() {
+            return direction > 0 ? BACKWARD : FORWARD;
         }
-    };
-
-    /// Returning to the previous page: mirrored version of [PCLAnimations#FORWARD].
-    public static final AnimationProducer BACKWARD = new AnimationProducer() {
-        @Override
-        public void init(TransitionPane container, Node previousNode, Node nextNode) {
-            AnimationUtils.reset(previousNode, true);
-            AnimationUtils.reset(nextNode, true);
-            nextNode.setTranslateX(-24);
-            nextNode.setOpacity(0);
-        }
-
-        @Override
-        public Animation animate(Pane container, Node previousNode, Node nextNode,
-                                 Duration duration, Interpolator interpolator) {
-            Duration hide = duration.multiply(0.24);
-            Interpolator out = interpolator == null ? EASE : interpolator;
-            return new Timeline(
-                    new KeyFrame(Duration.ZERO,
-                            new KeyValue(previousNode.opacityProperty(), 1, PCLTheme.IN_MIDDLE),
-                            new KeyValue(previousNode.translateXProperty(), 0, PCLTheme.IN_MIDDLE),
-                            new KeyValue(nextNode.opacityProperty(), 0, out),
-                            new KeyValue(nextNode.translateXProperty(), -24, out)),
-                    new KeyFrame(hide,
-                            new KeyValue(previousNode.opacityProperty(), 0, PCLTheme.IN_MIDDLE),
-                            new KeyValue(previousNode.translateXProperty(), 12, PCLTheme.IN_MIDDLE),
-                            new KeyValue(nextNode.opacityProperty(), 0, out),
-                            new KeyValue(nextNode.translateXProperty(), -24, out)),
-                    new KeyFrame(duration,
-                            new KeyValue(nextNode.opacityProperty(), 1, out),
-                            new KeyValue(nextNode.translateXProperty(), 0, out))
-            );
-        }
-
-        @Override
-        public @Nullable AnimationProducer opposite() {
-            return FORWARD;
-        }
-    };
-
-    /// A lightweight fade + scale transition for dialogs and overlays.
-    public static final AnimationProducer FADE_SCALE = new AnimationProducer() {
-        @Override
-        public void init(TransitionPane container, Node previousNode, Node nextNode) {
-            AnimationUtils.reset(previousNode, true);
-            AnimationUtils.reset(nextNode, true);
-            nextNode.setScaleX(0.96);
-            nextNode.setScaleY(0.96);
-            nextNode.setOpacity(0);
-        }
-
-        @Override
-        public Animation animate(Pane container, Node previousNode, Node nextNode,
-                                 Duration duration, Interpolator interpolator) {
-            Interpolator out = interpolator == null ? EASE : interpolator;
-            return new Timeline(
-                    new KeyFrame(Duration.ZERO,
-                            new KeyValue(previousNode.opacityProperty(), 1, PCLTheme.OUT_WEAK),
-                            new KeyValue(nextNode.opacityProperty(), 0, out),
-                            new KeyValue(nextNode.scaleXProperty(), 0.96, out),
-                            new KeyValue(nextNode.scaleYProperty(), 0.96, out)),
-                    new KeyFrame(duration,
-                            new KeyValue(previousNode.opacityProperty(), 0, PCLTheme.OUT_WEAK),
-                            new KeyValue(nextNode.opacityProperty(), 1, out),
-                            new KeyValue(nextNode.scaleXProperty(), 1, out),
-                            new KeyValue(nextNode.scaleYProperty(), 1, out))
-            );
-        }
-    };
+    }
 
     private PCLAnimations() {
     }

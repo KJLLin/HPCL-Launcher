@@ -20,6 +20,8 @@ package org.jackhuang.hmcl.ui.pcl;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -38,19 +40,8 @@ import org.jetbrains.annotations.Nullable;
 
 /// PCL2 `Controls/MyCard.vb` port of the `CanSwap` / `IsSwapped` behaviour.
 ///
-/// A `MyCard` is a white 5px-radius panel with a bold 13px heading at (15,12)
-/// and a chevron at the top-right. Clicking the heading toggles `IsSwapped`:
-/// the card collapses to `SwapedHeight = 40` and the chevron rotates from
-/// 180deg to 0 over 250ms with `AniEaseOutFluent(ExtraStrong)`.
-///
-/// `StartHeightAnimation` uses a 150ms OutFluent(ExtraStrong) ease for short
-/// distances (<= 800px), otherwise a constant-velocity segment followed by a
-/// deceleration segment. This port animates the viewport's `maxHeight` (which
-/// drives the VBox's layout height) with an equivalent two-phase curve; the
-/// body is clipped so its content does not overflow while collapsing.
-///
-/// PCL2 uses this heavily on `PageDownloadInstall.xaml.vb` (the Forge /
-/// Fabric / OptiFine cards) and on `PageLaunchRight.xaml` for the log card.
+/// One progress property drives both the clipped body and chevron. Always use the
+/// current natural height, including after wrapping or a window size change.
 @NotNullByDefault
 public class PCLCollapsibleCard extends VBox {
 
@@ -59,7 +50,12 @@ public class PCLCollapsibleCard extends VBox {
     private static final double HEADER_HEIGHT = 28;
     private static final Insets EXPANDED_PADDING = new Insets(12, 15, 13, 15);
     /// Keep the content at its natural height and animate only its visible area.
-    private final StackPane viewport = new StackPane();
+    private final DoubleProperty reveal = new SimpleDoubleProperty(1);
+    private final StackPane viewport = new StackPane() {
+        @Override protected double computePrefHeight(double width) {
+            return super.computePrefHeight(width) * reveal.get();
+        }
+    };
 
     private final StackPane titleBar = new StackPane();
     private final HBox titleAccessories = new HBox(8);
@@ -68,8 +64,7 @@ public class PCLCollapsibleCard extends VBox {
     private final Label titleLabel;
 
     private boolean swapped;
-    private @Nullable Timeline heightAnimation;
-    private @Nullable Timeline arrowAnimation;
+    private @Nullable Timeline animation;
 
     /// Builds an expanded, collapsible `MyCard`.
     ///
@@ -109,6 +104,9 @@ public class PCLCollapsibleCard extends VBox {
         body.getChildren().setAll(content);
         body.setMinHeight(USE_PREF_SIZE);
         viewport.setMinHeight(0);
+        viewport.setMaxHeight(USE_PREF_SIZE);
+        arrow.rotateProperty().bind(reveal.multiply(180));
+        reveal.addListener(observable -> viewport.requestLayout());
         viewport.setAlignment(Pos.TOP_LEFT);
         viewport.getChildren().add(body);
         Rectangle clip = new Rectangle();
@@ -143,49 +141,30 @@ public class PCLCollapsibleCard extends VBox {
     /// which applies the collapsed height without a height animation.
     public void setSwapped(boolean value, boolean animate) {
         if (swapped == value) return;
-        // stop() rewinds a Timeline. Capture the rendered frame before reversing.
-        double from = viewport.isManaged() ? viewport.getHeight() : 0;
-        double rotation = arrow.getRotate();
-        if (heightAnimation != null) {
-            heightAnimation.stop();
-            heightAnimation = null;
-        }
-        if (arrowAnimation != null) {
-            arrowAnimation.stop();
-            arrowAnimation = null;
+        if (animation != null) {
+            animation.pause();
+            animation = null;
         }
         swapped = value;
-        viewport.setManaged(true);
-        viewport.setVisible(true);
-        double width = getWidth() - snappedLeftInset() - snappedRightInset();
-        double to = value ? 0 : body.prefHeight(width > 0 ? width : -1);
-        double angle = value ? 0 : 180;
-        if (!animate || !AnimationUtils.isAnimationEnabled() || getScene() == null) {
-            arrow.setRotate(angle);
-            finishHeight();
+        double target = value ? 0 : 1;
+        double distance = Math.abs(target - reveal.get());
+        if (!animate || !AnimationUtils.isAnimationEnabled() || getScene() == null || distance < 0.001) {
+            reveal.set(target);
+            viewport.setManaged(!value);
+            viewport.setVisible(!value);
             return;
         }
-
-        viewport.setMaxHeight(from);
-        arrow.setRotate(rotation);
-        double duration = Math.abs(to - from) <= 800 ? 150 : 300;
-        heightAnimation = new Timeline(new KeyFrame(Duration.millis(duration),
-                new KeyValue(viewport.maxHeightProperty(), to, PCLTheme.OUT_EXTRA_STRONG)));
-        heightAnimation.setOnFinished(e -> {
-            if (e.getSource() == heightAnimation) finishHeight();
+        viewport.setManaged(true);
+        viewport.setVisible(true);
+        Timeline change = new Timeline(new KeyFrame(Duration.millis(210 * Math.sqrt(distance)),
+                new KeyValue(reveal, target, javafx.animation.Interpolator.EASE_BOTH)));
+        animation = change;
+        change.setOnFinished(e -> {
+            if (animation != change) return;
+            animation = null;
+            viewport.setManaged(!swapped);
+            viewport.setVisible(!swapped);
         });
-        arrowAnimation = new Timeline(new KeyFrame(Duration.millis(250),
-                new KeyValue(arrow.rotateProperty(), angle, PCLTheme.OUT_EXTRA_STRONG)));
-        arrowAnimation.setOnFinished(e -> arrowAnimation = null);
-        heightAnimation.play();
-        arrowAnimation.play();
-    }
-
-    /// The terminal frame and the final layout occupy exactly the same space.
-    private void finishHeight() {
-        heightAnimation = null;
-        viewport.setMaxHeight(swapped ? 0 : Double.MAX_VALUE);
-        viewport.setVisible(!swapped);
-        viewport.setManaged(!swapped);
+        change.play();
     }
 }
