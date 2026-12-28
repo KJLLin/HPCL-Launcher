@@ -1,22 +1,21 @@
 name: HPCL Launcher 3.17.2 正式发布
 on:
   push:
-    branches: ['release/v3.17.2-r3', main]
+    branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: hpcl-release-3.17.2
   cancel-in-progress: false
 jobs:
   release:
-    if: (github.repository == 'KJLLin/HPCL-Launcher' || github.repository == 'QinYibo2013/HPCL-Launcher') && (github.ref == 'refs/heads/release/v3.17.2-r3' || (github.repository == 'KJLLin/HPCL-Launcher' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release 3.17.2]')))
+    if: github.repository == 'KJLLin/HPCL-Launcher' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release 3.17.2]'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       VERSION_TYPE: stable
-      GH_TOKEN: ${{ github.token }}
-      BASE_MAIN: 15de5dbb24e59de98b437a0f36fb68b4fefad0a9
+      BASE_MAIN: 5da6a4a04700f301019d8bc020ff1c37f4c7bef4
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,14 +27,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # A single new commit on the unchanged upstream main, not a merge commit.
           test "$(git show -s --format=%P "$GITHUB_SHA")" = "$BASE_MAIN"
-          if [[ "$GITHUB_REPOSITORY" == KJLLin/HPCL-Launcher ]]; then
-            if [[ "$GITHUB_REF_NAME" == main ]]; then
-              test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
-            else
-              test "$(git rev-parse origin/main)" = "$BASE_MAIN"
-            fi
-            test -z "$(git ls-remote --tags origin refs/tags/v3.17.2)"
-          fi
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
@@ -111,18 +103,3 @@ jobs:
         with:
           name: hpcl-3.17.2-verified
           path: dist/*
-      - name: Fast-forward main and publish the exact tested commit
-        if: github.repository == 'KJLLin/HPCL-Launcher'
-        run: |
-          set -euo pipefail
-          git fetch origin main --tags
-          test -z "$(git ls-remote --tags origin refs/tags/v3.17.2)"
-          if [[ "$GITHUB_REF_NAME" == main ]]; then
-            test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
-          else
-            test "$(git rev-parse origin/main)" = "$BASE_MAIN"
-            git push origin "$GITHUB_SHA:refs/heads/main"
-          fi
-          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          gh release create v3.17.2 dist/HPCL-3.17.2.{deb,exe,jar,sh} dist/HPCL-source.dat dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title 'HPCL Launcher 3.17.2' --notes-file "$RUNNER_TEMP/release.md" --latest
-          gh release view v3.17.2 --json isDraft,isPrerelease,assets,url --jq '{isDraft,isPrerelease,url,assets:[.assets[].name]}'

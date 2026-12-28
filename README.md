@@ -12,7 +12,7 @@
   <a href="https://github.com/KJLLin/HPCL-Launcher/issues">反馈问题</a>
 </p>
 
-HPCL 是一款独立的 Minecraft: Java Edition 启动器。它基于 [HMCL](https://github.com/HMCL-dev/HMCL) 3.16.4，使用 JavaFX 构建界面，交互设计参考 [PCL2](https://github.com/Meloong-Git/PCL)。由 [KJLLin](https://github.com/KJLLin) 和 [QinYibo2013](https://github.com/QinYibo2013) 共同开发。
+HPCL 是一款独立的 Minecraft: Java Edition 启动器。它基于 [HMCL](https://github.com/HMCL-dev/HMCL)，使用 JavaFX 构建界面，交互设计参考 [PCL2](https://github.com/Meloong-Git/PCL)。由 [KJLLin](https://github.com/KJLLin) 和 [QinYibo2013](https://github.com/QinYibo2013) 共同开发。
 
 > **当前正式版本：3.17.2**　[下载与更新说明](https://github.com/KJLLin/HPCL-Launcher/releases/tag/v3.17.2)
 
@@ -82,21 +82,27 @@ HPCL 是一款独立的 Minecraft: Java Edition 启动器。它基于 [HMCL](htt
 
 ## 内核与界面
 
-目前内核基线仍为 HMCL 3.16.4。已接入上游版本检查和候选差异报告；3.17.3 仅完成评估，并非完整内核升级。参见 [同步机制](docs/HMCL-AUTOMATION.md)。本版还调整了字体、窗口大小和页面交互，保留正常切页动画并减少多余的抖动。
+本次更新后的 [HPCL 3.17.2](https://github.com/KJLLin/HPCL-Launcher/releases/tag/v3.17.2) 使用 [HMCL 3.17.3 内核](https://github.com/HMCL-dev/HMCL/commit/b81196481bdbc4d1efe5c7dcb5fe5ab0dc35d6ce)。HPCL 的版本号与内核版本号分别管理。
+
+- 实例管理、版本继承、加载器安装、Java 选择、依赖下载与校验使用新版核心。保留 HPCL 的账户配置、头像缓存、界面、动画与更新来源。
+- 标准模式封装当前启动器。Windows 兼容模式在导出时解析实例，把游戏主类、依赖路径、Java 要求及启动参数写入独立清单。打开 EXE 后输入玩家名，由原生启动程序调用游戏 Java，无需安装 HPCL 或 JavaFX。已有的 EXE 需要重新导出才能使用新版启动逻辑。
+- 修复导出部分 Modrinth 整合包时可选环境字段写入错误的问题，补齐下载源选择所需的时区数据。
+
+[内核同步记录](config/hmcl-core.json) 列出了上游提交和保留的定制模块。后续适配流程见[同步机制](docs/HMCL-AUTOMATION.md)。
 
 ## 从源码构建
 
 使用带 JavaFX 的 JDK 21（例如 Zulu FX 或 Liberica Full）。仓库自带 Gradle Wrapper。含 Windows 兼容外壳的发行构建需要 MinGW-w64、CMake、Ninja 和 Python 3。Windows 下可将 `./gradlew` 替换为 `.\gradlew.bat`。
 
 ```bash
-git clone --branch v3.17.2 https://github.com/KJLLin/HPCL-Launcher.git
+git clone --branch main https://github.com/KJLLin/HPCL-Launcher.git
 cd HPCL-Launcher
 
 # 只构建可运行的 JAR
-VERSION_TYPE=stable ./gradlew :HMCL:shadowJar -PbuildCompat=true
+./gradlew :HMCL:shadowJar -PbuildCompat=true
 
 # 同时生成 JAR、EXE、SH 和 DEB
-VERSION_TYPE=stable ./gradlew :HMCL:makeDeb -PbuildCompat=true
+./gradlew :HMCL:makeDeb -PbuildCompat=true
 
 # 校验翻译并运行项目构建与测试
 ./gradlew :HMCL:checkTranslations build
